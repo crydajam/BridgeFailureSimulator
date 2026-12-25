@@ -64,15 +64,22 @@ def importance_sampling(beam: Beam, n=100_000, seed=0, conf=0.95):
     Each sample gets weight phi(u) / phi(u - u_star), so the estimate stays
     unbiased while about half the samples are failures.
     """
-    _, us = form(beam)
+    beta, us = form(beam)
     u = np.random.default_rng(seed).standard_normal((n, 3)) + us
-    y = np.where(beam.g(u) < 0, np.exp(-u @ us + us @ us / 2), 0.0)
+    # If failure is the likely outcome, the rare event to sample is survival.
+    failed = beam.g(u) < 0
+    event = failed if beta >= 0 else ~failed
+    y = np.where(event, np.exp(-u @ us + us @ us / 2), 0.0)
     pf, se = y.mean(), y.std(ddof=1) / np.sqrt(n)
+    if beta < 0:
+        pf = 1 - pf
     z = stats.norm.ppf(0.5 + conf / 2)
-    return Estimate(float(pf), float(se), float(max(0, pf - z * se)), float(pf + z * se), n)
+    return Estimate(float(pf), float(se), float(max(0, pf - z * se)),
+                    float(min(1, pf + z * se)), n)
 
 
 def importance_factors(beam: Beam):
     """Share of the uncertainty due to each of (Fy, w, P). Sums to 1."""
     _, us = form(beam)
-    return us**2 / (us @ us)
+    grad = beam.grad_g(us)  # parallel to us, and still defined when us = 0
+    return grad**2 / (grad @ grad)
