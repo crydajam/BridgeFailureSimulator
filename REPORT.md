@@ -88,6 +88,8 @@ help. In Design B, steel strength is the largest source, at 54%.
 - Importance sampling intervals contained the exact answer in 94% to 95% of 400 runs.
 - Two separately written numerical integrations agreed on the lognormal results.
 - The test suite also checks the beam formulas, intervals and edge cases.
+- The browser simulator matched the Python code to within one part in a million, for
+  probabilities above 1e-8, at 57 slider settings with each distribution.
 
 ## Limitations
 

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will this bridge fail?</title>
+<meta name="description" content="Change a bridge beam's safety factor and variability, then load-test thousands of random beams to see how often it fails.">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #1a1a19); --panel: light-dark(#f6f5fb, #242328);
+  --ink: light-dark(#191919, #f3f2ef); --muted: light-dark(#5e5e5e, #b3b1ab);
+  --grid: light-dark(#e7e7e7, #34333a); --axis: light-dark(#c2c2c2, #5b5a61);
+  --field: light-dark(#8a8a8a, #85838c);
+  --capacity: light-dark(#6a4ce2, #8b73f0); --demand: light-dark(#f2a600, #d18f00);
+  --a: light-dark(#257de0, #3987e5); --base: light-dark(#00b894, #00a383); --b: light-dark(#f47230, #e0641f);
+  --sky: light-dark(#eceaf9, #25233a); --water: light-dark(#c9d8f2, #27395c); --bank: light-dark(#8d8a99, #5d5a6b);
+  --bank-top: light-dark(#6f6c7c, #7a7789); --tyre: light-dark(#2b2a33, #0c0c0f); --glass: light-dark(#fff3d1, #3d3010);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif }
+main { max-width: 1160px; margin: auto; padding: 28px 20px 56px }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 8px }
+h2 { font-size: 18px; line-height: 1.3; margin: 0 0 4px }
+p { margin: 0 }
+.lead { max-width: 72ch; margin-bottom: 22px }
+.note, .lead { color: var(--muted) }
+.note { font-size: 14px }
+svg { display: block; width: 100%; overflow: visible }
+svg text { font: 13px Inter, system-ui, sans-serif; fill: var(--muted) }
+
+.top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: stretch }
+.stage { display: flex; flex-direction: column }
+#scene { border-radius: 12px; background: var(--sky); overflow: hidden; flex: 1; min-height: 200px }
+#verdict { min-height: 3em; margin: 12px 0 }
+.controls { background: var(--panel); border-radius: 12px; padding: 20px }
+.big { font-size: 52px; line-height: 52px; white-space: nowrap; font-weight: 700; letter-spacing: -.02em }
+.big small { font-size: 20px; font-weight: 600; letter-spacing: 0 }
+#odds { margin: 8px 0 18px; font-size: 14px; color: var(--muted); min-height: 3em }
+
+fieldset { border: 0; padding: 0; margin: 0 0 14px }
+legend { padding: 0; font-size: 14px; margin-bottom: 6px }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px }
+button, .seg span { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; border-radius: 8px; border: 1px solid var(--field); background: var(--bg); color: var(--ink); cursor: pointer }
+button { padding: 0 12px }
+button:hover:not(:disabled), .seg label:hover span { border-color: var(--ink) }
+button.primary, button[aria-pressed=true], .seg input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+button:disabled { opacity: .45; cursor: default }
+.seg button { padding: 0 6px }
+.seg label { position: relative }
+.seg input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer }
+.seg span { display: grid; place-items: center }
+:focus-visible, .seg input:focus-visible + span { outline: 3px solid var(--capacity); outline-offset: 2px }
+.slider { display: grid; grid-template-columns: 1fr auto; font-size: 14px }
+.slider output { font-weight: 600; font-variant-numeric: tabular-nums }
+.slider input { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--capacity); cursor: pointer }
+.run { display: flex; flex-wrap: wrap; gap: 8px }
+
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 36px; margin-top: 40px }
+.charts section { display: flex; flex-direction: column }
+.charts .note { margin-bottom: 10px }
+.plot { position: relative; margin-top: auto }
+.key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--muted); margin-bottom: 6px }
+.key span::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--c); margin-right: 7px; vertical-align: middle }
+.key .band::before { height: 12px; border: 0; background: var(--c); opacity: .25 }
+.key .dash::before { border-top: 2px dashed var(--muted) }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--bg); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.45; width: max-content; max-width: 230px; box-shadow: 0 4px 14px rgb(0 0 0 / .14); color: var(--muted) }
+.tip b { color: var(--ink) }
+.tip[hidden] { display: none }
+details { margin-top: 40px; border-top: 1px solid var(--grid); padding-top: 14px }
+summary { cursor: pointer; font-weight: 600; min-height: 32px }
+table { border-collapse: collapse; width: 100%; max-width: 640px; font-size: 14px; margin: 8px 0 16px }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--grid); font-weight: 400 }
+td { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0 }
+@media (max-width: 860px) {
+  .top, .charts { grid-template-columns: minmax(0, 1fr) }
+  .charts { gap: 36px }
+}
+@media (max-width: 480px) {
+  main { padding: 20px 16px 40px }
+  .controls { padding: 16px }
+  .run button { flex: 1 1 40% }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Will this bridge fail?</h1>
+  <p class="lead">Two beams can share a safety factor and carry very different risks. Change how much the steel and the loads vary, then test random beams to see how many break.</p>
+
+  <div class="top">
+    <div class="stage">
+      <svg id="scene" viewBox="0 0 760 330" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A truck on a beam bridge over a river"></svg>
+      <p id="verdict" role="status"></p>
+      <div class="run">
+        <button class="primary" data-run="1">Test 1 beam</button>
+        <button data-run="1000">Test 1,000</button>
+        <button data-run="100000">Test 100,000</button>
+        <button data-run="10000000">Test 10 million</button>
+        <button id="replay" disabled>Replay a failure</button>
+        <button id="clear" disabled>Clear tests</button>
+      </div>
+    </div>
+
+    <form class="controls" onsubmit="return false" aria-label="Beam settings">
+      <p class="big"><span id="pf"></span> <small>fail</small></p>
+      <p id="odds"></p>
+      <fieldset>
+        <legend>Start from</legend>
+        <div class="seg">
+          <button type="button" data-preset="A">Design A</button>
+          <button type="button" data-preset="baseline">Baseline</button>
+          <button type="button" data-preset="B">Design B</button>
+        </div>
+      </fieldset>
+      <div class="slider"><label for="sf">Safety factor</label><output id="sf-out" for="sf"></output>
+        <input id="sf" type="range" min="1" max="4" step="0.05"></div>
+      <div class="slider"><label for="fy">Steel strength varies by</label><output id="fy-out" for="fy"></output>
+        <input id="fy" type="range" min="2" max="30" step="0.5"></div>
+      <div class="slider"><label for="w">Dead load varies by</label><output id="w-out" for="w"></output>
+        <input id="w" type="range" min="2" max="30" step="0.5"></div>
+      <div class="slider"><label for="p">Live load varies by</label><output id="p-out" for="p"></output>
+        <input id="p" type="range" min="2" max="50" step="0.5"></div>
+      <fieldset style="margin: 8px 0 0">
+        <legend>Shape of the randomness</legend>
+        <div class="seg">
+          <label><input type="radio" name="dist" value="normal"><span>Normal</span></label>
+          <label><input type="radio" name="dist" value="lognormal"><span>Lognormal</span></label>
+        </div>
+      </fieldset>
+    </form>
+  </div>
+
+  <div class="charts">
+    <section>
+      <h2>Beams fail where the curves overlap</h2>
+      <p class="note">Bending moment in kN·m. Dashed lines mark the averages.</p>
+      <div class="key"><span style="--c:var(--demand)">Demand from loads</span><span style="--c:var(--capacity)">Beam capacity</span></div>
+      <div class="plot"><svg id="curves" height="250" tabindex="0" role="img"></svg><div class="tip" hidden></div></div>
+    </section>
+    <section>
+      <h2>Testing closes in on the true risk, slowly</h2>
+      <p class="note">Share of tested beams that failed, by number tested.</p>
+      <div class="key"><span style="--c:var(--ink)">Tested so far</span><span class="band" style="--c:var(--ink)">95% interval</span><span class="dash" id="risk-key">Calculated risk</span></div>
+      <div class="plot"><svg id="converge" height="250" tabindex="0" role="img"></svg><div class="tip" hidden></div></div>
+    </section>
+    <section>
+      <h2>How this beam compares</h2>
+      <p class="note">Each tick to the left is 10 times safer. A, baseline and B all have a factor of 1.6.</p>
+      <div class="plot"><svg id="ruler" height="130" role="img"></svg></div>
+    </section>
+    <section>
+      <h2>What the risk comes from</h2>
+      <p class="note">Share of the uncertainty due to each input.</p>
+      <div class="plot"><svg id="shares" height="130" role="img"></svg></div>
+    </section>
+  </div>
+
+  <details>
+    <summary>All the numbers</summary>
+    <table><tbody id="numbers"></tbody></table>
+    <p class="note">"Varies by" is the coefficient of variation: the standard deviation divided by the average. The span is 12 m, the average dead load 10 kN/m, the average live load 100 kN at midspan and the average steel strength 280 MPa. These values are illustrative and the drawing exaggerates the bending. Don't use this to design a real structure.</p>
+  </details>
+</main>
+
+<script id="engine">
+/* The maths, with no page access. tests/test_simulator.py runs this block in Node
+   and checks it against bridge_risk and SciPy. Moments are in kN m. */
+const Engine = (() => {
+  const DEAD = 180, LIVE = 300, MEAN_DEMAND = DEAD + LIVE;   // w L^2 / 8 and P L / 4 at the means
+  const DESIGNS = {
+    A: { sf: 1.6, fy: 0.05, w: 0.10, p: 0.15 },
+    baseline: { sf: 1.6, fy: 0.08, w: 0.10, p: 0.25 },
+    B: { sf: 1.6, fy: 0.15, w: 0.10, p: 0.35 },
+  };
+
+  /* erfc for x >= 0 with small relative error far into the tail. */
+  function erfcPos(x) {
+    if (x < 2) {                                   // Taylor series for erf
+      let term = x, sum = x;
+      for (let n = 1; Math.abs(term) > 1e-17 * sum; n++) { term *= -x * x / n; sum += term / (2 * n + 1); }
+      return 1 - 2 / Math.sqrt(Math.PI) * sum;
+    }
+    let f = x;                                     // continued fraction
+    for (let k = x > 6 ? 20 : 90; k > 0; k--) f = x + k / 2 / f;
+    return Math.exp(-x * x) / (f * Math.sqrt(Math.PI));
+  }
+  const cdf = z => z < 0 ? erfcPos(-z / Math.SQRT2) / 2 : 1 - erfcPos(z / Math.SQRT2) / 2;
+  const density = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+
+  /* One input as a multiple of its mean: value(u), its inverse, and d value / du. */
+  function variable(cov, dist) {
+    if (dist === "normal") return { value: u => 1 + cov * u, z: x => (x - 1) / cov, slope: () => cov };
+    const s = Math.sqrt(Math.log1p(cov * cov));
+    const value = u => Math.exp(s * u - s * s / 2);
+    return { value, z: x => x > 0 ? (Math.log(x) + s * s / 2) / s : -Infinity, slope: u => s * value(u) };
+  }
+  const inputs = b => ({ fy: variable(b.fy, b.dist), w: variable(b.w, b.dist), p: variable(b.p, b.dist) });
+
+  /* Trapezoid nodes for a standard normal. */
+  function nodes(half, step) {
+    const out = [];
+    for (let i = -Math.round(half / step); i * step <= half + 1e-9; i++) out.push([i * step, density(i * step) * step]);
+    return out;
+  }
+  const FINE = nodes(9, 0.05), COARSE = nodes(7, 0.1);
+
+  function failureProbability(b) {
+    if (b.dist === "normal") return cdf(-form(b).beta);
+    const v = inputs(b), live = FINE.map(([u, wt]) => [LIVE * v.p.value(u), wt]);
+    let total = 0;
+    for (const [u, wt] of FINE) {
+      const dead = DEAD * v.w.value(u);
+      let inner = 0;
+      for (const [l, wl] of live) inner += wl * cdf(v.fy.z((dead + l) / (b.sf * MEAN_DEMAND)));
+      total += wt * inner;
+    }
+    return Math.min(1, total);
+  }
+
+  /* First-order reliability method: distance to the most likely failure point. */
+  function form(b) {
+    const v = [variable(b.fy, b.dist), variable(b.w, b.dist), variable(b.p, b.dist)];
+    const c = [b.sf * MEAN_DEMAND, -DEAD, -LIVE];
+    const g = u => c.reduce((t, ci, i) => t + ci * v[i].value(u[i]), 0);
+    const grad = u => c.map((ci, i) => ci * v[i].slope(u[i]));
+    let u = [0, 0, 0];
+    for (let iter = 0; iter < 500; iter++) {
+      const d = grad(u), dd = d.reduce((t, x) => t + x * x, 0);
+      const step = (d.reduce((t, x, i) => t + x * u[i], 0) - g(u)) / dd;
+      const next = d.map(x => step * x), move = Math.hypot(...next.map((x, i) => x - u[i]));
+      u = next;
+      if (move < 1e-10) {
+        const e = grad(u), ee = e.reduce((t, x) => t + x * x, 0);
+        return { beta: Math.hypot(...u) * (g([0, 0, 0]) > 0 ? 1 : -1), factors: e.map(x => x * x / ee) };
+      }
+    }
+    throw new Error("FORM did not converge");
+  }
+
+  /* Curves for the chart: density, and the chance of landing past a moment m. */
+  function curves(b) {
+    const v = inputs(b), mean = b.sf * MEAN_DEMAND;
+    const pdf = (x, m, mu) => { const z = x.z(m / mu); return isFinite(z) ? density(z) / (mu * x.slope(z)) : 0; };
+    const mix = f => COARSE.reduce((t, [u, wt]) => t + wt * f(DEAD * v.w.value(u)), 0);
+    return {
+      capacity: m => pdf(v.fy, m, mean),
+      demand: m => mix(dead => pdf(v.p, m - dead, LIVE)),
+      capacityBelow: m => cdf(v.fy.z(m / mean)),
+      demandAbove: m => mix(dead => cdf(-v.p.z((m - dead) / LIVE))),
+    };
+  }
+
+  /* Seeded generator (sfc32) turned into random beams. */
+  function sampler(b, seed) {
+    let a = seed | 0, c = 0x9e3779b9 | 0, d = 0x243f6a88 | 0, n = 1, spare = NaN;
+    const uniform = () => {
+      const t = (a + c | 0) + n | 0; n = n + 1 | 0;
+      a = c ^ c >>> 9; c = d + (d << 3) | 0; d = (d << 21 | d >>> 11) + t | 0;
+      return ((t >>> 0) + 0.5) / 4294967296;
+    };
+    for (let i = 0; i < 20; i++) uniform();
+    const normal = () => {                          // Box-Muller gives two at a time
+      if (spare === spare) { const s = spare; spare = NaN; return s; }
+      const r = Math.sqrt(-2 * Math.log(uniform())), t = 2 * Math.PI * uniform();
+      spare = r * Math.sin(t);
+      return r * Math.cos(t);
+    };
+    const v = inputs(b), mean = b.sf * MEAN_DEMAND;
+    return () => {
+      const capacity = mean * v.fy.value(normal()), dead = DEAD * v.w.value(normal()), live = LIVE * v.p.value(normal());
+      return { capacity, dead, live, demand: dead + live, failed: capacity < dead + live };
+    };
+  }
+
+  /* log gamma, Stirling series after shifting x up. */
+  function lgamma(x) {
+    let shift = 0;
+    while (x < 15) shift -= Math.log(x++);
+    const r = 1 / (x * x);
+    return shift + (x - 0.5) * Math.log(x) - x + 0.5 * Math.log(2 * Math.PI)
+      + (1 / 12 - r * (1 / 360 - r * (1 / 1260 - r / 1680))) / x;
+  }
+  /* Regularised incomplete beta function, by continued fraction. */
+  function betaCdf(x, a, b) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - betaCdf(1 - x, b, a);
+    const front = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log1p(-x)) / a;
+    const tiny = 1e-300, safe = q => Math.abs(q) < tiny ? tiny : q;
+    let c = 1, d = 1 / safe(1 - (a + b) * x / (a + 1)), h = d;
+    for (let m = 1; m < 50000; m++) {
+      let k = m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m));
+      d = 1 / safe(1 + k * d); c = safe(1 + k / c); h *= d * c;
+      k = -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 / safe(1 + k * d); c = safe(1 + k / c);
+      h *= d * c;
+      if (Math.abs(d * c - 1) < 1e-14) break;
+    }
+    return front * h;
+  }
+  function betaQuantile(q, a, b) {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 200 && hi - lo > 1e-12 * hi; i++) {
+      const mid = (lo + hi) / 2;
+      if (betaCdf(mid, a, b) < q) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  /* 95% Clopper-Pearson interval for k failures in n beams. */
+  const interval = (k, n) => [
+    k === 0 ? 0 : k === n ? 0.025 ** (1 / n) : betaQuantile(0.025, k, n - k + 1),
+    k === n ? 1 : k === 0 ? -Math.expm1(Math.log(0.025) / n) : betaQuantile(0.975, k + 1, n - k),
+  ];
+
+  return { DESIGNS, MEAN_DEMAND, cdf, failureProbability, form, curves, sampler, interval };
+})();
+</script>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const NAMES = { A: "Design A", baseline: "Baseline", B: "Design B" }, COLORS = { A: "var(--a)", baseline: "var(--base)", B: "var(--b)" };
+const MAX_TESTS = 1e8;
+
+const plain = x => x.toLocaleString("en-US", { maximumFractionDigits: 20, useGrouping: false });
+const digits = (x, d = 2) => plain(Number(x.toPrecision(d)));
+const pct = (x, d = 2) => digits(100 * x, x > 0.99 && x < 1 ? 4 : d) + "%";
+// A calculated risk is never exactly zero, even where floating point rounds it to 0.
+const TINY = 1e-12, riskText = p => p < TINY ? "under 0.0000000001%" : pct(p);
+const whole = x => Math.round(x).toLocaleString("en-US");
+const oneIn = p => p < TINY ? "less than 1 in a trillion" : p > 0.1 ? `about ${Math.round(p * 100)} in 100` : `about 1 in ${whole(Number((1 / p).toPrecision(2)))}`;
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+let beam = { ...Engine.DESIGNS.baseline, dist: "normal" };
+let risk, reliability, lines, tests;
+
+/* ---------- drawing the bridge ---------- */
+const X0 = 120, X1 = 640, DECK = 176, MID = (X0 + X1) / 2;
+let pose = {}, frame = 0;
+
+function drawScene(p) {
+  pose = p;
+  const { truck, sag, snap, size } = p;
+  const thick = 9 + 6 * beam.sf, top = x => { const t = clamp((x - X0) / (X1 - X0), 0, 1); return DECK + 4 * sag * t * (1 - t); };
+  const drop = snap * 92, tail = MID - X0 - 6;
+  const c = Math.sqrt(Math.max(0, 1 - (drop / tail) ** 2));
+  const half = s => { const x = s < 0 ? X0 : X1; return `M${x} ${DECK + thick / 2}L${x - s * tail * c} ${DECK + thick / 2 + drop + sag * (1 - snap)}`; };
+  const bar = snap > 0 ? half(-1) + half(1) : `M${X0} ${DECK + thick / 2}Q${MID} ${DECK + thick / 2 + 2 * sag} ${X1} ${DECK + thick / 2}`;
+  const ty = snap > 0 ? DECK + sag * (1 - snap) + drop * 1.05 : top(truck);
+  $("#scene").innerHTML = `
+    <path d="M-400 262H1160V340H-400Z" fill="var(--water)"/>
+    <path d="M250 284h70m60 18h90m60-22h54" stroke="var(--sky)" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+    <path d="${bar}" fill="none" stroke="var(--capacity)" stroke-width="${thick}" stroke-linecap="butt"/>
+    <path d="M-400 ${DECK}H${X0 + 14}V${DECK + thick + 8}H${X0 + 26}V340H-400Z" fill="var(--bank)"/>
+    <path d="M1160 ${DECK}H${X1 - 14}V${DECK + thick + 8}H${X1 - 26}V340H1160Z" fill="var(--bank)"/>
+    <path d="M-400 ${DECK}H${X0 + 14}v7H-400ZM1160 ${DECK}H${X1 - 14}v7H1160Z" fill="var(--bank-top)"/>
+    <g transform="translate(${truck} ${ty}) rotate(${snap * 13}) scale(${size})">
+      <rect x="-62" y="-66" width="84" height="54" rx="4" fill="var(--demand)"/>
+      <path d="M26-50h20q5 0 7 5l9 18v15H26z" fill="var(--demand)"/>
+      <path d="M33-43h11q3 0 4 3l6 13H33z" fill="var(--glass)"/>
+      <path d="M-62-15H62v6H-62z" fill="var(--tyre)"/>
+      <g fill="var(--tyre)"><circle cx="-42" cy="-9" r="9"/><circle cx="-18" cy="-9" r="9"/><circle cx="44" cy="-9" r="9"/></g>
+      <g fill="var(--bank)"><circle cx="-42" cy="-9" r="3.5"/><circle cx="-18" cy="-9" r="3.5"/><circle cx="44" cy="-9" r="3.5"/></g>
+    </g>`;
+}
+const sagFor = use => 30 * clamp(use, 0, 1.3);
+const rest = () => ({ truck: MID, sag: sagFor(1 / beam.sf), snap: 0, size: 1 });
+
+/* Drive a truck onto one tested beam and show what happens. */
+function play(b) {
+  cancelAnimationFrame(frame);
+  const size = clamp(Math.cbrt(Math.max(0.1, b.live / 300)), 0.7, 1.35), sag = sagFor(b.demand / b.capacity);
+  const end = { truck: MID, sag, snap: b.failed ? 1 : 0, size };
+  if (calm.matches) return drawScene(end);
+  const start = performance.now(), ROLL = 750, FALL = 420;
+  const tick = now => {
+    const t = Math.max(0, now - start), r = Math.min(1, t / ROLL), ease = 1 - (1 - r) ** 2;
+    const f = b.failed ? clamp((t - ROLL) / FALL, 0, 1) : 0;
+    drawScene({ truck: -90 + (MID + 90) * ease, sag: sag * ease ** 3, snap: f * f, size });
+    if (r < 1 || (b.failed && f < 1)) frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+}
+
+/* ---------- testing random beams ---------- */
+let job = 0;
+function clearTests() {
+  cancelAnimationFrame(job); cancelAnimationFrame(frame); job = 0;
+  tests = { n: 0, failed: 0, history: [], lastFailure: null, next: Engine.sampler(beam, Math.random() * 2 ** 32), mark: 100 };
+  $("#verdict").textContent = "No beams tested yet. The risk shown is calculated; testing lets you check it.";
+  drawScene(rest());
+}
+const point = () => { const [lo, hi] = Engine.interval(tests.failed, tests.n); return { n: tests.n, k: tests.failed, est: tests.failed / tests.n, lo, hi }; };
+
+function one() {
+  const b = tests.next();
+  tests.n++;
+  if (b.failed) { tests.failed++; tests.lastFailure = b; }
+  if (tests.n === tests.mark) { tests.history.push(point()); tests.mark = Math.ceil(tests.mark * 1.1); }
+  return b;
+}
+const describe = b => `demand ${whole(b.demand)} against capacity ${whole(b.capacity)} kN·m.`;
+function tally() {
+  const { n, failed } = tests, { est, lo, hi } = point();
+  if (!failed) return `No failures in ${whole(n)} ${n === 1 ? "beam" : "beams"}. That doesn't prove it's safe: the risk could still be as high as ${pct(hi)} (95% interval).`;
+  return `${whole(failed)} of ${whole(n)} ${n === 1 ? "beam" : "beams"} failed, or ${pct(est, 3)}. The 95% interval is ${pct(lo, 3)} to ${pct(hi, 3)}.`;
+}
+function run(count) {
+  if (job) return;
+  if (count === 1) {
+    const b = one();
+    play(b);
+    $("#verdict").textContent = `${b.failed ? "It broke:" : "It held:"} ${describe(b)} ${tally()}`;
+    drawTests();
+    return;
+  }
+  cancelAnimationFrame(frame);
+  drawScene(rest());
+  const goal = tests.n + count;
+  $("#verdict").textContent = `Testing ${whole(count)} beams…`;
+  const step = () => {
+    const stop = performance.now() + 14;
+    while (tests.n < goal && performance.now() < stop) for (let i = 0; i < 2000 && tests.n < goal; i++) one();
+    job = tests.n < goal ? requestAnimationFrame(step) : 0;
+    if (!job) $("#verdict").textContent = tally();
+    drawTests();
+  };
+  job = requestAnimationFrame(step);
+  buttons();
+}
+function buttons() {
+  for (const b of $$("[data-run]")) b.disabled = !!job || tests.n + Number(b.dataset.run) > MAX_TESTS;
+  $("#replay").disabled = !!job || !tests.lastFailure;
+  $("#clear").disabled = !tests.n;
+}
+
+/* ---------- charts ---------- */
+const text = (x, y, s, anchor = "middle", more = "") => `<text x="${x}" y="${y}" text-anchor="${anchor}" ${more}>${s}</text>`;
+const rule = (x1, y1, x2, y2, more = `stroke="var(--grid)"`) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${more}/>`;
+const DASH = `stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"`;
+const path = pts => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+
+const hover = {};   // chart id -> { xs: snap positions, html(i), y0, y1 }
+function drawCurves() {
+  const svg = $("#curves"), W = svg.clientWidth, H = 250, base = H - 26, topY = 10;
+  const meanR = beam.sf * Engine.MEAN_DEMAND;
+  const xmax = Math.ceil(Math.max(1250, meanR * (1 + 3 * beam.fy)) / 250) * 250, X = m => m / xmax * W;
+  const ms = Array.from({ length: 601 }, (_, i) => i / 600 * xmax);
+  const d = ms.map(lines.demand), r = ms.map(lines.capacity);
+  // The floor keeps one vertical scale across the three designs, so spread is visible.
+  const peak = Math.max(0.0105, ...d, ...r), Y = v => base - v / peak * (base - topY);
+  const tick = xmax > 2000 ? 1000 : xmax > 1500 || W < 380 ? 500 : 250;
+  let out = "";
+  for (let m = 0; m <= xmax; m += tick) out += rule(X(m), base, X(m), base + 5, `stroke="var(--axis)"`) + text(X(m), H - 4, whole(m), m === 0 ? "start" : X(m) > W - 16 ? "end" : "middle");
+  for (const [ys, c, mean, f] of [[d, "demand", Engine.MEAN_DEMAND, lines.demand], [r, "capacity", meanR, lines.capacity]]) {
+    const pts = ms.map((m, i) => [X(m), Y(ys[i])]);
+    out += `<path d="${path(pts)}V${base}H0Z" fill="var(--${c})" opacity=".13"/><path d="${path(pts)}" fill="none" stroke="var(--${c})" stroke-width="2" stroke-linejoin="round"/>`;
+    out += rule(X(mean), base, X(mean), Y(f(mean)), DASH);
+  }
+  svg.innerHTML = out + rule(0, base, W, base, `stroke="var(--axis)"`) + `<line class="cross" y1="${topY}" y2="${base}" stroke="var(--ink)" visibility="hidden"/>`;
+  svg.setAttribute("aria-label", `Demand averages 480 and capacity averages ${whole(meanR)} kilonewton metres. ${riskText(risk)} of beams fail.`);
+  hover.curves = { xs: ms.map(X), html: i => `At ${whole(ms[i])} kN·m<br><b>${pct(lines.demandAbove(ms[i]))}</b> of loads demand more<br><b>${pct(lines.capacityBelow(ms[i]))}</b> of beams can carry less` };
+}
+
+function drawTests() {
+  const svg = $("#converge"), W = svg.clientWidth, H = 250, base = H - 26, topY = 10;
+  const raw = Math.max(risk, TINY), ten = 10 ** Math.floor(Math.log10(raw) + 1e-9);
+  const gap = [1, 2, 5, 10].find(m => m * ten >= raw * 0.999) * ten;      // round tick spacing, at or above the risk
+  const labels = [0, 1, 2, 3, 4].map(i => i * gap).filter(v => v <= 1.0001), ymax = labels.at(-1);
+  const left = 14 + 7.6 * Math.max(...labels.map(v => pct(v).length)), wide = Math.min(left, W * 0.42);
+  const nmax = Math.max(1e6, tests.n), X = n => wide + Math.log10(n / 100) / Math.log10(nmax / 100) * (W - wide - 8);
+  const Y = v => base - v / ymax * (base - topY);
+  let out = `<clipPath id="clip"><rect x="${wide}" y="${topY}" width="${W - wide}" height="${base - topY}"/></clipPath>`;
+  for (const v of labels) out += rule(wide, Y(v), W, Y(v)) + text(wide - 8, Y(v) + 4, risk < TINY && v ? "" : pct(v), "end");
+  for (let n = 100; n <= nmax; n *= 10) out += text(X(n), H - 4, n < 1e4 ? whole(n) : n < 1e6 ? n / 1e3 + "K" : n / 1e6 + "M", n === 100 ? "start" : X(n) > W - 24 ? "end" : "middle");
+  const pts = [...tests.history];
+  if (tests.n >= 100 && pts.at(-1)?.n !== tests.n) pts.push(point());
+  if (pts.length > 1) out += `<path clip-path="url(#clip)" fill="var(--ink)" opacity=".14" d="${path([...pts.map(q => [X(q.n), Y(Math.min(q.hi, 2 * ymax))]), ...pts.map(q => [X(q.n), Y(Math.min(q.lo, 2 * ymax))]).reverse()])}Z"/>`;
+  out += rule(wide, Y(risk), W, Y(risk), DASH);
+  if (pts.length > 1) out += `<path clip-path="url(#clip)" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" d="${path(pts.map(q => [X(q.n), Y(Math.min(q.est, 2 * ymax))]))}"/>`;
+  else out += text((wide + W) / 2, 50, "Test 1,000 beams to start the line");
+  const last = pts.at(-1);
+  if (last && last.est <= ymax) out += `<circle cx="${X(last.n)}" cy="${Y(last.est)}" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`;
+  svg.innerHTML = out + `<line class="cross" y1="${topY}" y2="${base}" stroke="var(--ink)" visibility="hidden"/>`;
+  svg.setAttribute("aria-label", tests.n ? tally() : "No beams tested yet.");
+  hover.converge = { xs: pts.map(q => X(q.n)), html: i => `After ${whole(pts[i].n)} beams<br><b>${pct(pts[i].est, 3)}</b> failed (${whole(pts[i].k)})<br><b>${pct(pts[i].lo)} to ${pct(pts[i].hi)}</b> 95% interval<br><b>${riskText(risk)}</b> calculated` };
+  buttons();
+  drawNumbers();
+}
+
+let marks = {};
+function drawRuler() {
+  const svg = $("#ruler"), W = svg.clientWidth, y = 66, pad = 14;
+  const X = p => W - pad - clamp(-Math.log10(p || 1e-300), 0, 8) / 8 * (W - 2 * pad);
+  let out = rule(pad, y, W - pad, y, `stroke="var(--axis)" stroke-width="2"`);
+  const names = W < 420 ? { 0: "all fail", 2: "1 in 100", 5: "1 in 100K", 8: "1 in 100M" } : { 0: "all fail", 2: "1 in 100", 4: "1 in 10,000", 6: "1 in 1M", 8: "1 in 100M" };
+  for (let e = 0; e <= 8; e++) {
+    const x = X(10 ** -e);
+    out += rule(x, y - 5, x, y + 5, `stroke="var(--axis)"`);
+    if (names[e]) out += text(e === 8 ? 0 : e === 0 ? W : x, 126, names[e], e === 8 ? "start" : e === 0 ? "end" : "middle");
+  }
+  const tight = X(marks.B) - X(marks.baseline) < 48;
+  for (const k in marks) out += `<circle cx="${X(marks[k])}" cy="${y}" r="7" fill="${COLORS[k]}" stroke="var(--bg)" stroke-width="2"><title>${NAMES[k]}: ${pct(marks[k])} fail</title></circle>` + (k === "baseline" ? text(X(marks[k]) + (tight ? 8 : 0), y - 18, "Baseline", tight ? "end" : "middle") : text(X(marks[k]), y - 18, k));
+  const x = X(risk), side = x < 70 ? "start" : x > W - 70 ? "end" : "middle", at = side === "start" ? x - 7 : side === "end" ? x + 7 : x;
+  out += `<path d="M${x} ${y + 10}l7 12h-14z" fill="var(--ink)"/>` + text(at, y + 38, risk < 1e-8 ? "This beam, off the scale" : "This beam", side, `style="fill:var(--ink);font-weight:600"`);
+  svg.innerHTML = out;
+  svg.setAttribute("aria-label", `This beam: ${oneIn(risk)}. ` + Object.keys(marks).map(k => `${NAMES[k]}: ${oneIn(marks[k])}`).join(". "));
+}
+
+const INPUTS = [["Steel strength", "capacity"], ["Dead load", "demand"], ["Live load", "demand"]];
+function drawShares() {
+  const svg = $("#shares"), W = svg.clientWidth, left = 112, span = W - left - 48;
+  svg.innerHTML = INPUTS.map(([name, c], i) => {
+    const y = 12 + i * 40, w = Math.max(1, reliability.factors[i] * span), r = Math.min(4, w);
+    return text(0, y + 16, name, "start") + `<path d="M${left} ${y}h${w - r}q${r} 0 ${r} ${r}v${22 - 2 * r}q0 ${r} ${-r} ${r}h${r - w}z" fill="var(--${c})"/>`
+      + text(left + w + 8, y + 16, Math.round(100 * reliability.factors[i]) + "%", "start", `style="fill:var(--ink);font-weight:600"`);
+  }).join("") + rule(left, 4, left, 122, `stroke="var(--axis)"`);
+  svg.setAttribute("aria-label", INPUTS.map(([n], i) => `${n} ${Math.round(100 * reliability.factors[i])}%`).join(", "));
+}
+
+function drawNumbers() {
+  const t = tests.n ? point() : null;
+  const rows = [
+    ["Calculated failure probability", risk < TINY ? "under 0.000000000001" : digits(risk, 3)],
+    ["Reliability index β" + (beam.dist === "normal" ? "" : " (first-order estimate)"), reliability.beta.toFixed(2)],
+    ["Average demand", "480 kN·m"], ["Average capacity", whole(beam.sf * 480) + " kN·m"],
+    ...INPUTS.map(([n], i) => [`${n}, share of uncertainty`, (100 * reliability.factors[i]).toFixed(1) + "%"]),
+    ...Object.keys(marks).map(k => [`${NAMES[k]} failure probability`, digits(marks[k], 3)]),
+    ["Beams tested", whole(tests.n)], ["Beams failed", whole(tests.failed)],
+    ["Share that failed", t ? pct(t.est, 3) : "none tested"], ["95% interval", t ? `${pct(t.lo, 3)} to ${pct(t.hi, 3)}` : "none tested"],
+  ];
+  $("#numbers").innerHTML = rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join("");
+}
+
+/* Crosshair and tooltip, for pointer and arrow keys. */
+for (const id of ["curves", "converge"]) {
+  const svg = $("#" + id), tip = svg.nextElementSibling;
+  let at = -1;
+  const show = i => {
+    const { xs, html } = hover[id], line = svg.querySelector(".cross");
+    if (!xs.length) return hide();
+    at = clamp(i, 0, xs.length - 1);
+    line.setAttribute("x1", xs[at]); line.setAttribute("x2", xs[at]); line.setAttribute("visibility", "visible");
+    tip.innerHTML = html(at); tip.hidden = false;
+    const w = tip.offsetWidth, x = xs[at] + 12 + w > svg.clientWidth ? xs[at] - 12 - w : xs[at] + 12;
+    tip.style.left = clamp(x, 0, Math.max(0, svg.clientWidth - w)) + "px";
+  };
+  const hide = () => { at = -1; tip.hidden = true; svg.querySelector(".cross")?.setAttribute("visibility", "hidden"); };
+  const nearest = e => {
+    const x = e.clientX - svg.getBoundingClientRect().left, { xs } = hover[id];
+    let best = 0;
+    xs.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(xs[best] - x)) best = i; });
+    show(best);
+  };
+  svg.addEventListener("pointermove", nearest);
+  svg.addEventListener("pointerdown", nearest);
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key], count = hover[id].xs.length;
+    if (e.key === "Escape") hide();
+    if (!step) return;
+    e.preventDefault();
+    show(at < 0 ? count >> 1 : at + step * Math.max(1, Math.round(count / 60)));
+  });
+  hover[id] = { xs: [], html: () => "", hide };
+  svg.hideTip = hide;
+}
+
+/* ---------- controls ---------- */
+const drawAll = () => { drawCurves(); drawTests(); drawRuler(); drawShares(); };
+function update() {
+  risk = Engine.failureProbability(beam);
+  reliability = Engine.form(beam);
+  lines = Engine.curves(beam);
+  for (const k in Engine.DESIGNS) marks[k] = Engine.failureProbability({ ...Engine.DESIGNS[k], dist: beam.dist });
+  $("#sf").value = beam.sf; $("#sf-out").textContent = beam.sf.toFixed(2);
+  for (const k of ["fy", "w", "p"]) {
+    $("#" + k).value = 100 * beam[k];
+    $(`#${k}-out`).textContent = digits(100 * beam[k], 3) + "%";
+    $("#" + k).setAttribute("aria-valuetext", digits(100 * beam[k], 3) + "%");
+  }
+  $(`[name=dist][value=${beam.dist}]`).checked = true;
+  for (const b of $$("[data-preset]")) b.setAttribute("aria-pressed", Object.entries(Engine.DESIGNS[b.dataset.preset]).every(([k, v]) => Math.abs(beam[k] - v) < 1e-9));
+  $("#pf").textContent = riskText(risk);
+  $("#pf").style.fontSize = Math.min(52, 420 / riskText(risk).length) + "px";   // long numbers still fit
+  $("#risk-key").textContent = "Calculated risk, " + riskText(risk);
+  $("#odds").textContent = risk < TINY ? oneIn(risk)[0].toUpperCase() + oneIn(risk).slice(1) + "." : `That's ${oneIn(risk)}, a probability of ${digits(risk)}.`;
+  for (const id of ["curves", "converge"]) $("#" + id).hideTip();
+  clearTests();
+  drawAll();
+}
+$("#sf").oninput = e => { beam = { ...beam, sf: Number(e.target.value) }; update(); };
+for (const k of ["fy", "w", "p"]) $("#" + k).oninput = e => { beam = { ...beam, [k]: Number(e.target.value) / 100 }; update(); };
+for (const r of $$("[name=dist]")) r.onchange = () => { beam = { ...beam, dist: r.value }; update(); };
+for (const b of $$("[data-preset]")) b.onclick = () => { beam = { ...Engine.DESIGNS[b.dataset.preset], dist: beam.dist }; update(); };
+for (const b of $$("[data-run]")) b.onclick = () => run(Number(b.dataset.run));
+$("#replay").onclick = () => { play(tests.lastFailure); $("#verdict").textContent = `The last beam that broke: ${describe(tests.lastFailure)} ${tally()}`; };
+$("#clear").onclick = () => { clearTests(); drawTests(); };
+
+update();
+let width = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; drawAll(); } });
+}
+</script>
+</body>
+</html>

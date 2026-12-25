@@ -30,10 +30,14 @@ python -m pytest            # runs the tests
 
 | Path | Contents |
 |---|---|
+| `docs/index.html` | Interactive simulator, in one file with no dependencies |
 | `REPORT.md` | Method, results and limitations |
 | `STUDY_GUIDE.md` | Questions you may be asked, with answers |
 | `bridge_risk/` | The beam model and four ways to find the failure probability |
 | `run_experiments.py` | Every number and figure in the report |
 | `tests/` | Checks against hand calculations, integration and SciPy |
+
+The simulator has its own copy of the maths in JavaScript. `tests/test_simulator.py` checks
+it against the Python version, and is skipped if Node.js isn't installed.
 
 The input values are illustrative. Don't use this to design a real structure.
