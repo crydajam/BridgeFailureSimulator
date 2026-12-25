@@ -114,6 +114,7 @@
 @media (max-width:560px){.iso-plate{padding:48px 12px 70px}.iso-plate-corner[data-corner="hint"]{bottom:18px}}
 @media (prefers-reduced-motion:reduce){.iso-line[data-flow],.iso-dots circle[data-pulse]{animation:none}}
 
+/* Added after the kit's own ISO_CSS, whose --anatomy-* tokens it overrides. */
 :root { color-scheme: light dark }
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
@@ -638,6 +639,8 @@ function machine(DATA) {
   return { span, bearing, truck, ripples, needle, pointer, fill, button, iso };
 }
 
+/* The page's behaviour: controls, tests and charts. build.mjs places it in one block after DATA
+   (scene.mjs) and machine() (live.mjs); Engine (engine.js) is in the script block before it. */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const NAMES = { A: "Design A", baseline: "Baseline", B: "Design B" }, COLORS = { A: "var(--a)", baseline: "var(--base)", B: "var(--b)" };
@@ -927,7 +930,7 @@ for (const id of ["curves", "converge"]) {
     e.preventDefault();
     show(at < 0 ? count >> 1 : at + step * Math.max(1, Math.round(count / 60)));
   });
-  hover[id] = { xs: [], html: () => "", hide };
+  hover[id] = { xs: [], html: () => "" };
   svg.hideTip = hide;
 }
 

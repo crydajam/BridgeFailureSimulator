@@ -38,7 +38,7 @@ const rad = (deg) => deg * Math.PI / 180;
 /* Frame of the sloping console: x runs along it, v runs up the slope, a points out of it. */
 const SLOPE = [[56, 25], [100, 9.4]];
 const rise = [0, SLOPE[0][0] - SLOPE[1][0], SLOPE[0][1] - SLOPE[1][1]];
-const UP = G.unit3(rise), OUT = G.unit3([0, -UP[2], UP[1]].map((v) => -v));
+const UP = G.unit3(rise), OUT = [0, UP[2], -UP[1]];
 export const onSlope = (x, y = RIG.knobs.y) => {
   const t = (y - SLOPE[0][0]) / (SLOPE[1][0] - SLOPE[0][0]);
   return G.frameOf([x, y, SLOPE[0][1] + t * (SLOPE[1][1] - SLOPE[0][1])], OUT, [1, 0, 0], UP);
@@ -97,7 +97,7 @@ function abutment(side) {
   const front = y + d, brick = [];
   for (let row = 0; row < 4; row++) for (let i = 0; i < 4; i++) {
     const bx = X + 9 + i * 18 + (row % 2) * 9;
-    if (bx < X + w - 2) brick.push(k.segment([bx, front, 7 + row * 9 + (row ? 0 : 0)], [bx, front, 16 + row * 9], P));
+    if (bx < X + w - 2) brick.push(k.segment([bx, front, 7 + row * 9], [bx, front, 16 + row * 9], P));
   }
   const ledgeBlock = m("sand", slab(lx, y0 - 1, 13, y1 - y0 + 2, 7, ledge - 7));
   const col = m("sand", S(k.slabOf(column, 7, 50, P, 4, 0.8), { inner: courses + L(brick.join(""), "faint") }));
@@ -205,12 +205,12 @@ function extras() {
 }
 
 const KNOB_COLOURS = ["blue", "violet", "rose", "amber"];
-function console_() {
+function controlConsole() {
   const out = [], X0 = -146, X1 = 146;
   const F = G.frameOf([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
   out.push(m("steel", slab(X0 - 4, 48, X1 - X0 + 8, 56, 0, 2, 3)));
   out.push(m("console", S(G.prismOf(F, [[52, 2], [102, 2], [102, 9], SLOPE[1], SLOPE[0], [52, 25]], X0, X1, P))));
-  const lip = (x, y) => { const f = onSlope(x, y); return f.o; };
+  const lip = (x, y) => onSlope(x, y).o;            // a point on the sloping face
   out.push(m("console", L(k.pathOf([lip(X0 + 4, 59), lip(X1 - 4, 59), lip(X1 - 4, 97), lip(X0 + 4, 97)].map(at), true), "faint"),
     D([lip(X0 + 8, 62), lip(X1 - 8, 62), lip(X1 - 8, 94), lip(X0 + 8, 94)], 1)));
   RIG.knobs.xs.forEach((x, i) => {
@@ -254,7 +254,7 @@ export const RAIL_LEFT = left.rail, RAIL_RIGHT = right.rail;
 export const BACK = [bench(), frame(), lamps(), gauge()].flat().join("");
 export const MIDDLE = [river(), left.far, left.near, right.far].flat().join("");
 export const FRONT = [right.near].join("");
-export const APRON = [ruler(), extras(), console_()].flat().join("");
+export const APRON = [ruler(), extras(), controlConsole()].flat().join("");
 export const TARGETS = targets();
 
 export const DATA = {

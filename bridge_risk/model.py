@@ -18,6 +18,11 @@ NAMES = ("Fy", "w", "P")
 
 @dataclass(frozen=True)
 class Beam:
+    """One beam design: its span, its safety factor, and the mean and CoV of each input.
+
+    Beams are immutable. Use with_() to get a changed copy.
+    """
+
     name: str = "Baseline"
     L: float = 12.0
     sf: float = 1.6          # central safety factor = mean(R) / mean(S)
@@ -35,14 +40,17 @@ class Beam:
 
     @property
     def means(self):
+        """Means of (Fy, w, P)."""
         return np.array([self.fy_mean, self.w_mean, self.p_mean])
 
     @property
     def covs(self):
+        """Coefficients of variation of (Fy, w, P)."""
         return np.array([self.fy_cov, self.w_cov, self.p_cov])
 
     @property
     def mean_demand(self):
+        """Midspan bending moment at the mean loads, in kN m."""
         return self.w_mean * self.L**2 / 8 + self.p_mean * self.L / 4
 
     @property
@@ -63,6 +71,7 @@ class Beam:
         return self.means * np.exp(s * u - s**2 / 2)
 
     def g(self, u):
+        """Safety margin R - S in kN m at standard normals u (..., 3)."""
         return self.to_physical(u) @ self.coeffs
 
     def grad_g(self, u):
@@ -72,6 +81,7 @@ class Beam:
         return self.coeffs * self.to_physical(u) * np.sqrt(np.log1p(self.covs**2))
 
     def with_(self, **kw):
+        """Copy with some fields changed, e.g. BASELINE.with_(sf=2, dist="lognormal")."""
         return replace(self, **kw)
 
 

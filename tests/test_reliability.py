@@ -9,37 +9,13 @@ from scipy import integrate, optimize, stats
 
 from bridge_risk import (BASELINE, DESIGN_A, DESIGN_B, exact_normal, form,
                          importance_factors, importance_sampling, monte_carlo)
+from reference import integrated_pf
 
 Z_TOL = 4.0
 DESIGNS = [BASELINE, DESIGN_A, DESIGN_B]
 IDS = ["baseline", "A", "B"]
 LOGNORMAL = [b.with_(dist="lognormal") for b in DESIGNS]
 each_design = pytest.mark.parametrize("beam", DESIGNS, ids=IDS)
-each_lognormal = pytest.mark.parametrize("beam", LOGNORMAL, ids=IDS)
-
-
-def integrated_pf(beam, half_width=10.0, points=801):
-    """pf = E[P(Fy < S / Z | w, P)], by the trapezoid rule over w and P."""
-    z = np.linspace(-half_width, half_width, points)
-    weight = stats.norm.pdf(z) * (z[1] - z[0])
-
-    def marginal(mean, cov):
-        if beam.dist == "normal":
-            return mean + mean * cov * z
-        s = np.sqrt(np.log(1 + cov**2))
-        return np.exp(np.log(mean) - s**2 / 2 + s * z)
-
-    w = marginal(beam.w_mean, beam.w_cov)[:, None]
-    p = marginal(beam.p_mean, beam.p_cov)[None, :]
-    demand = w * beam.L**2 / 8 + p * beam.L / 4                # kN m
-    mean_demand = beam.w_mean * beam.L**2 / 8 + beam.p_mean * beam.L / 4
-    fy = demand * beam.fy_mean / (beam.sf * mean_demand)       # strength needed, MPa
-    if beam.dist == "normal":
-        cdf = stats.norm.cdf(fy, beam.fy_mean, beam.fy_mean * beam.fy_cov)
-    else:
-        s = np.sqrt(np.log(1 + beam.fy_cov**2))
-        cdf = stats.lognorm.cdf(fy, s, scale=beam.fy_mean * np.exp(-s**2 / 2))
-    return weight @ cdf @ weight
 
 
 # --- mechanics ---------------------------------------------------------------
@@ -186,3 +162,18 @@ def test_rejects_unknown_distribution_and_misused_closed_form():
 def test_chunk_size_does_not_change_the_result(chunk):
     n = 2_500
     assert monte_carlo(DESIGN_B, n=n, seed=2, chunk=chunk) == monte_carlo(DESIGN_B, n=n, seed=2)
+
+
+@pytest.mark.parametrize("dist", ["normal", "lognormal"])
+def test_importance_factors_defined_when_mean_beam_is_at_the_limit(dist):
+    f = importance_factors(BASELINE.with_(sf=1.0, dist=dist))
+    assert np.all(np.isfinite(f))
+    assert f.sum() == pytest.approx(1)
+
+
+@pytest.mark.parametrize("sf", [0.3, 0.6, 0.8, 1.0, 1.2])
+def test_importance_sampling_when_failure_is_likely(sf):
+    beam = BASELINE.with_(sf=sf)
+    est = importance_sampling(beam, seed=1)
+    assert abs(est.pf - exact_normal(beam)[1]) < 4 * est.se
+    assert 0 <= est.lo <= est.pf <= est.hi <= 1

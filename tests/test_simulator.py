@@ -15,7 +15,7 @@ import pytest
 from scipy import stats
 
 from bridge_risk import BASELINE, DESIGN_A, DESIGN_B, exact_normal, form, importance_factors
-from test_reliability import integrated_pf
+from reference import integrated_pf
 
 PAGE = (Path(__file__).resolve().parent.parent / "docs" / "index.html").read_text(encoding="utf-8")
 DESIGNS = {"A": DESIGN_A, "baseline": BASELINE, "B": DESIGN_B}

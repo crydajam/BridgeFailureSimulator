@@ -6,6 +6,7 @@ import * as scene from "./scene.mjs";
 const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
 const parts = {
   ...scene, ISO_CSS,
+  STYLE: read("style.css"), ENGINE: read("engine.js"), APP: read("app.js"),
   DATA: JSON.stringify(scene.DATA, (_, v) => (typeof v === "number" ? Number(v.toFixed(6)) : v)),
   LIVE: read("live.mjs").replace(/^export /gm, ""),
 };

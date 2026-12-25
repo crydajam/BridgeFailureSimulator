@@ -9,6 +9,12 @@ from .model import Beam
 
 @dataclass(frozen=True)
 class Estimate:
+    """A simulated failure probability.
+
+    pf is the estimate, se its standard error, (lo, hi) the confidence interval and
+    n the number of samples.
+    """
+
     pf: float
     se: float
     lo: float
@@ -79,7 +85,7 @@ def importance_sampling(beam: Beam, n=100_000, seed=0, conf=0.95):
 
 
 def importance_factors(beam: Beam):
-    """Share of the uncertainty due to each of (Fy, w, P). Sums to 1."""
+    """Share of the uncertainty in g due to each of (Fy, w, P). Sums to 1."""
     _, us = form(beam)
     grad = beam.grad_g(us)  # parallel to us, and still defined when us = 0
     return grad**2 / (grad @ grad)
