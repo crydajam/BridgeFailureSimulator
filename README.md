@@ -35,9 +35,14 @@ python -m pytest            # runs the tests
 | `STUDY_GUIDE.md` | Questions you may be asked, with answers |
 | `bridge_risk/` | The beam model and four ways to find the failure probability |
 | `run_experiments.py` | Every number and figure in the report |
+| `simulator/` | Source for the simulator: the drawing, its moving parts and the page |
 | `tests/` | Checks against hand calculations, integration and SciPy |
 
 The simulator has its own copy of the maths in JavaScript. `tests/test_simulator.py` checks
 it against the Python version, and is skipped if Node.js isn't installed.
+
+`docs/index.html` is generated. To change it, edit the files in `simulator/` and run
+`node simulator/build.mjs`. The isometric drawing uses the MIT-licensed Anatomy kit, copied
+into `simulator/kit/`.
 
 The input values are illustrative. Don't use this to design a real structure.

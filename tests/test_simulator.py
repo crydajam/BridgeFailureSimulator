@@ -131,5 +131,14 @@ def test_study_guide_answers():
     assert [float(f"{p:.2g}") for p in got] == [0.0017, 0.000052, 0.00026, 0.0027, 0.0037]
 
 
+@needs_node
+def test_page_is_built_from_the_current_source(tmp_path):
+    """docs/index.html is generated. If this fails, run: node simulator/build.mjs"""
+    root = Path(__file__).resolve().parent.parent
+    out = tmp_path / "index.html"
+    subprocess.run(["node", str(root / "simulator" / "build.mjs"), str(out)], check=True, timeout=120)
+    assert out.read_text(encoding="utf-8") == PAGE
+
+
 def test_page_works_offline():
     assert not re.search(r"""(?:src|href)\s*=|@import|url\((?!#)|fetch\(""", PAGE)
