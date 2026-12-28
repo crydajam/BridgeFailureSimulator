@@ -2,7 +2,7 @@
    (scene.mjs) and machine() (live.mjs); Engine (engine.js) is in the script block before it. */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const NAMES = { A: "Design A", baseline: "Baseline", B: "Design B" }, COLORS = { A: "var(--a)", baseline: "var(--base)", B: "var(--b)" };
+const NAMES = { A: "Design A", baseline: "Baseline", B: "Design B" };
 const MAX_TESTS = 1e8;
 
 const plain = x => x.toLocaleString("en-US", { maximumFractionDigits: 20, useGrouping: false });
@@ -67,7 +67,7 @@ function drawMachine() {
   now.turns.forEach((t, i) => $(`[data-fill="${i}"]`).setAttribute("d", rig.fill(i, t)));
   if (!drawn.dial) { drawn.dial = document.createElementNS("http://www.w3.org/2000/svg", "g"); $("#girder").before(drawn.dial); }
   drawn.dial.innerHTML = rig.needle(now.needle);
-  $("#readout").textContent = `load ${Math.round(100 * now.ratio)}% of strength` + (act ? act.broke === undefined ? "" : " · broke" : sampled === null ? " · average beam" : " · testing");
+  $("#readout").textContent = `Load ${Math.round(100 * now.ratio)}% of strength` + (act ? act.broke === undefined ? "" : " · broke" : sampled === null ? " · average beam" : " · testing");
 }
 function wake() {
   if (frame) return;
@@ -197,15 +197,15 @@ function drawTests() {
   const Y = v => base - v / ymax * (base - topY);
   let out = `<clipPath id="clip"><rect x="${wide}" y="${topY}" width="${W - wide}" height="${base - topY}"/></clipPath>`;
   for (const v of labels) out += rule(wide, Y(v), W, Y(v)) + text(wide - 8, Y(v) + 4, risk < TINY && v ? "" : pct(v), "end");
-  for (let n = 100; n <= nmax; n *= 10) out += text(X(n), H - 4, n < 1e4 ? whole(n) : n < 1e6 ? n / 1e3 + "K" : n / 1e6 + "M", n === 100 ? "start" : X(n) > W - 24 ? "end" : "middle");
+  for (let n = 100; n <= nmax; n *= 10) out += text(X(n), H - 4, n < 1e3 ? n : n < 1e6 ? n / 1e3 + "K" : n / 1e6 + "M", n === 100 ? "start" : X(n) > W - 24 ? "end" : "middle");
   const pts = [...tests.history];
   if (tests.n >= 100 && pts.at(-1)?.n !== tests.n) pts.push(point());
-  if (pts.length > 1) out += `<path clip-path="url(#clip)" fill="var(--safety)" opacity=".2" d="${path([...pts.map(q => [X(q.n), Y(Math.min(q.hi, 2 * ymax))]), ...pts.map(q => [X(q.n), Y(Math.min(q.lo, 2 * ymax))]).reverse()])}Z"/>`;
+  if (pts.length > 1) out += `<path clip-path="url(#clip)" fill="var(--tested)" opacity=".2" d="${path([...pts.map(q => [X(q.n), Y(Math.min(q.hi, 2 * ymax))]), ...pts.map(q => [X(q.n), Y(Math.min(q.lo, 2 * ymax))]).reverse()])}Z"/>`;
   out += rule(wide, Y(risk), W, Y(risk), DASH);
-  if (pts.length > 1) out += `<path clip-path="url(#clip)" fill="none" stroke="var(--safety)" stroke-width="2" stroke-linejoin="round" d="${path(pts.map(q => [X(q.n), Y(Math.min(q.est, 2 * ymax))]))}"/>`;
+  if (pts.length > 1) out += `<path clip-path="url(#clip)" fill="none" stroke="var(--tested)" stroke-width="2" stroke-linejoin="round" d="${path(pts.map(q => [X(q.n), Y(Math.min(q.est, 2 * ymax))]))}"/>`;
   else out += text((wide + W) / 2, 50, "Test 1,000 beams to start the line");
   const last = pts.at(-1);
-  if (last && last.est <= ymax) out += `<circle cx="${X(last.n)}" cy="${Y(last.est)}" r="5" fill="var(--safety)" stroke="var(--bg)" stroke-width="2"/>`;
+  if (last && last.est <= ymax) out += `<circle cx="${X(last.n)}" cy="${Y(last.est)}" r="5" fill="var(--tested)" stroke="var(--bg)" stroke-width="2"/>`;
   svg.innerHTML = out + `<line class="cross" y1="${topY}" y2="${base}" stroke="var(--ink)" visibility="hidden"/>`;
   svg.setAttribute("aria-label", tests.n ? tally() : "No beams tested yet.");
   hover.converge = { xs: pts.map(q => X(q.n)), html: i => `After ${whole(pts[i].n)} beams<br><b>${pct(pts[i].est, 3)}</b> failed (${whole(pts[i].k)})<br><b>${pct(pts[i].lo)} to ${pct(pts[i].hi)}</b> 95% interval<br><b>${riskText(risk)}</b> calculated` };
@@ -219,28 +219,28 @@ function drawRuler() {
   const svg = $("#ruler"), W = svg.clientWidth, y = 42, pad = 14;
   const X = p => W - pad - clamp(-Math.log10(p || 1e-300), 0, 8) / 8 * (W - 2 * pad);
   let out = rule(pad, y, W - pad, y, `stroke="var(--axis)" stroke-width="2"`);
-  const names = W < 420 ? { 0: "all fail", 2: "1 in 100", 5: "1 in 100K", 8: "1 in 100M" } : { 0: "all fail", 2: "1 in 100", 4: "1 in 10,000", 6: "1 in 1M", 8: "1 in 100M" };
+  const names = W < 420 ? { 0: "All fail", 2: "1 in 100", 5: "1 in 100K", 8: "1 in 100M" } : { 0: "All fail", 2: "1 in 100", 4: "1 in 10K", 6: "1 in 1M", 8: "1 in 100M" };
   for (let e = 0; e <= 8; e++) {
     const x = X(10 ** -e);
     out += rule(x, y - 5, x, y + 5, `stroke="var(--axis)"`);
     if (names[e]) out += text(e === 8 ? 0 : e === 0 ? W : x, 102, names[e], e === 8 ? "start" : e === 0 ? "end" : "middle");
   }
   const tight = X(marks.B) - X(marks.baseline) < 48;
-  for (const k in marks) out += `<circle cx="${X(marks[k])}" cy="${y}" r="7" fill="${COLORS[k]}" stroke="var(--bg)" stroke-width="2"><title>${NAMES[k]}: ${pct(marks[k])} fail</title></circle>` + (k === "baseline" ? text(X(marks[k]) + (tight ? 8 : 0), y - 18, "Baseline", tight ? "end" : "middle") : text(X(marks[k]), y - 18, k));
+  for (const k in marks) out += `<circle cx="${X(marks[k])}" cy="${y}" r="6" fill="var(--muted)" stroke="var(--bg)" stroke-width="2"><title>${NAMES[k]}: ${pct(marks[k])} fail</title></circle>` + (k === "baseline" ? text(X(marks[k]) + (tight ? 8 : 0), y - 18, "Baseline", tight ? "end" : "middle") : text(X(marks[k]), y - 18, k));
   const x = X(risk), side = x < 70 ? "start" : x > W - 70 ? "end" : "middle", at = side === "start" ? x - 7 : side === "end" ? x + 7 : x;
-  out += `<path d="M${x} ${y + 10}l7 12h-14z" fill="var(--ink)"/>` + text(at, y + 38, risk < 1e-8 ? "This beam, off the scale" : "This beam", side, `style="fill:var(--ink);font-weight:600"`);
+  out += `<path d="M${x} ${y + 10}l7 12h-14z" fill="var(--ink)"/>` + text(at, y + 38, risk < 1e-8 ? "This beam, off the scale" : "This beam", side, `style="fill:var(--ink);font-weight:500"`);
   svg.innerHTML = out;
   svg.setAttribute("aria-label", `This beam: ${oneIn(risk)}. ` + Object.keys(marks).map(k => `${NAMES[k]}: ${oneIn(marks[k])}`).join(". "));
 }
 
 const INPUTS = [["Steel strength", "capacity"], ["Dead load", "dead"], ["Live load", "demand"]];
 function drawShares() {
-  const svg = $("#shares"), W = svg.clientWidth, left = 112, span = W - left - 48;
+  const svg = $("#shares"), W = svg.clientWidth;
   svg.innerHTML = INPUTS.map(([name, c], i) => {
-    const y = 12 + i * 40, w = Math.max(1, reliability.factors[i] * span), r = Math.min(4, w);
-    return text(0, y + 16, name, "start") + `<path d="M${left} ${y}h${w - r}q${r} 0 ${r} ${r}v${22 - 2 * r}q0 ${r} ${-r} ${r}h${r - w}z" fill="var(--${c})"/>`
-      + text(left + w + 8, y + 16, Math.round(100 * reliability.factors[i]) + "%", "start", `style="fill:var(--ink);font-weight:600"`);
-  }).join("") + rule(left, 4, left, 122, `stroke="var(--axis)"`);
+    const y = i * 72, share = reliability.factors[i];
+    return text(0, y + 16, name, "start") + text(W, y + 16, Math.round(100 * share) + "%", "end", `style="fill:var(--ink);font-weight:500"`)
+      + `<rect y="${y + 28}" width="${W}" height="8" rx="2" fill="var(--grid)"/><rect y="${y + 28}" width="${Math.max(2, share * W)}" height="8" rx="2" fill="var(--${c})"/>`;
+  }).join("");
   svg.setAttribute("aria-label", INPUTS.map(([n], i) => `${n} ${Math.round(100 * reliability.factors[i])}%`).join(", "));
 }
 
@@ -310,7 +310,7 @@ function update() {
   $(`[name=dist][value=${beam.dist}]`).checked = true;
   for (const b of $$("[data-preset]")) b.setAttribute("aria-pressed", Object.entries(Engine.DESIGNS[b.dataset.preset]).every(([k, v]) => Math.abs(beam[k] - v) < 1e-9));
   $("#pf").textContent = riskText(risk);
-  $("#pf").style.fontSize = Math.min(52, 420 / riskText(risk).length) + "px";   // long numbers still fit
+  $("#pf").style.fontSize = Math.min(48, 420 / riskText(risk).length) + "px";   // long numbers still fit
   $("#risk-key").textContent = "Calculated risk, " + riskText(risk);
   $("#odds").textContent = risk < TINY ? "Less than 1 in a trillion" : `${oneIn(risk)[0].toUpperCase() + oneIn(risk).slice(1)}, probability ${digits(risk)}`;
   for (const id of ["curves", "converge"]) $("#" + id).hideTip();
