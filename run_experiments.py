@@ -23,10 +23,11 @@ N_MC, N_IS = 1_000_000, 100_000
 DESIGNS = {"A": DESIGN_A, "baseline": BASELINE, "B": DESIGN_B}
 LABELS = {"A": "Design A (tight control)", "baseline": "Baseline",
           "B": "Design B (loose control)"}
-# Color follows the design in every figure.
-COLORS = {"A": "#257de0", "B": "#f47230", "baseline": "#00b894"}
-CAPACITY, DEMAND = "#6a4ce2", "#f2a600"
-INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+# Color follows the design in every figure. Only B, the risky one, gets a hue.
+COLORS = {"A": "#343841", "baseline": "#8b8f98", "B": "#e0561f"}
+# These three match --capacity, --demand and --tested in simulator/style.css.
+CAPACITY, DEMAND, TESTED = "#7050e8", "#cf8700", "#1a7f43"
+INK, MUTED, GRID, AXIS = "#1a1c21", "#676b74", "#e8e9eb", "#b9bcc2"
 
 plt.rcParams.update({
     "figure.facecolor": "white", "axes.facecolor": "white", "savefig.dpi": 200,
@@ -38,7 +39,7 @@ plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False,
     "axes.grid": True, "axes.axisbelow": True, "grid.color": GRID, "grid.linewidth": 0.7,
     "lines.linewidth": 2, "lines.solid_capstyle": "round",
-    "legend.frameon": False, "legend.labelcolor": MUTED,
+    "legend.facecolor": "white", "legend.edgecolor": "none", "legend.framealpha": 1, "legend.labelcolor": MUTED,
 })
 
 
@@ -55,7 +56,7 @@ def pct_axis(axis):
 def finish(fig, name, title, subtitle, top=0.82, **kw):
     """Left-aligned title and subtitle above the axes, then save."""
     h = fig.get_figheight()
-    fig.text(0.02, 1 - 0.14 / h, title, size=14, weight="bold", va="top")
+    fig.text(0.02, 1 - 0.14 / h, title, size=14, weight="medium", va="top")
     fig.text(0.02, 1 - 0.46 / h, subtitle, size=10.5, color=MUTED, va="top", linespacing=1.4)
     fig.tight_layout(rect=(0.01, 0.01, 0.99, top), **kw)
     fig.savefig(FIGS / name)
@@ -150,9 +151,9 @@ def fig_same_safety_factor():
             ax.fill_between(x, y, color=c, alpha=0.12, lw=0)
             ax.plot(x, y, color=c)
             ax.plot([mean, mean], [0, stats.norm.pdf(mean, mean, sd)], color=MUTED, lw=1.5, dashes=(4, 2.7))
-        ax.set_title(LABELS[key], loc="left", size=11.5, weight="bold", pad=8)
+        ax.set_title(LABELS[key], loc="left", size=11.5, weight="medium", pad=8)
         beta, pf = exact_normal(b)
-        ax.text(0.985, 0.93, f"{sig(pf)} fail", transform=ax.transAxes, size=17, weight="bold", ha="right", va="top")
+        ax.text(0.985, 0.93, f"{sig(pf)} fail", transform=ax.transAxes, size=17, weight="medium", ha="right", va="top")
         ax.text(0.985, 0.70, f"about 1 in {float(f'{1 / pf:.2g}'):,.0f}\nreliability index β = {beta:.2f}",
                 transform=ax.transAxes, color=MUTED, ha="right", va="top", linespacing=1.4)
         ax.set_yticks([])
@@ -160,6 +161,7 @@ def fig_same_safety_factor():
         ax.grid(False)
         ax.set_ylim(0)
     axes[1].set_xlim(0, 1250)
+    axes[1].xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
     axes[1].set_xlabel("Bending moment (kN·m). Dashed lines mark the means, 480 and 768.")
     axes[0].legend(handles=[Line2D([], [], color=DEMAND, label="Demand from loads"),
                             Line2D([], [], color=CAPACITY, label="Beam capacity")],
@@ -184,18 +186,18 @@ def fig_convergence(reps=200, n_max=1_000_000):
     rms = np.sqrt(np.mean((counts / marks / pf - 1) ** 2, axis=0))[pick]
 
     fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.6))
-    a.fill_between(marks, lo, hi, color=COLORS["baseline"], alpha=0.16, lw=0, label="95% interval")
+    a.fill_between(marks, lo, hi, color=TESTED, alpha=0.16, lw=0, label="95% interval")
     a.axhline(pf, color=MUTED, lw=1.5, dashes=(4, 2.7), label=f"Exact, {sig(pf)}")
-    a.plot(marks, k / marks, color=COLORS["baseline"], label="Running estimate")
+    a.plot(marks, k / marks, color=TESTED, label="Running estimate")
     a.set_xscale("log")
     a.set_ylim(0, 0.008)
     pct_axis(a.yaxis)
-    a.set_title("One run settles on the exact answer", loc="left", size=11.5, weight="bold", pad=10)
+    a.set_title("One run settles on the exact answer", loc="left", size=11.5, weight="medium", pad=10)
     a.set_ylabel("Estimated failure probability")
     a.legend(loc="upper right")
     theory = np.sqrt((1 - pf) / (pf * marks))
     b.plot(marks, theory, color=MUTED, lw=1.5, dashes=(4, 2.7), label="Theory, proportional to 1/√n")
-    b.plot(marks[pick], rms, "o", ms=8, color=COLORS["baseline"], mec="white", mew=1.5,
+    b.plot(marks[pick], rms, "o", ms=8, color=TESTED, mec="white", mew=1.5,
            label=f"Measured over {reps} runs")
     b.set_xscale("log")
     b.set_yscale("log")
@@ -203,7 +205,7 @@ def fig_convergence(reps=200, n_max=1_000_000):
     b.set_yticks([0.02, 0.05, 0.1, 0.2, 0.5, 1])
     b.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     b.yaxis.set_minor_locator(NullLocator())
-    b.set_title("100 times the samples, one tenth the error", loc="left", size=11.5, weight="bold", pad=10)
+    b.set_title("100 times the samples, one tenth the error", loc="left", size=11.5, weight="medium", pad=10)
     b.set_ylabel("Typical (RMS) relative error")
     b.legend(loc="upper right")
     for ax in (a, b):
@@ -211,7 +213,7 @@ def fig_convergence(reps=200, n_max=1_000_000):
         ax.set_xticks([1e3, 1e4, 1e5, 1e6], ["1K", "10K", "100K", "1M"])
         ax.set_xlabel("Simulated beams, n")
     finish(fig, "convergence.png", "Monte Carlo closes in on the exact answer, slowly",
-           "Baseline beam, normal inputs.", top=0.85, w_pad=3)
+           "Baseline beam, normal inputs", top=0.85, w_pad=3)
     return {"replicates": reps, "n": marks[pick].tolist(), "rms_relative_error": rms.tolist(),
             "theory": theory[pick].tolist()}
 
@@ -228,7 +230,8 @@ def fig_sweep(match):
     ax.plot(match["design_B_sf"], match["target_pf"], "o", ms=9, color=COLORS["B"], mec="white", mew=1.5, zorder=5)
     ax.annotate(f"B needs a factor of {match['design_B_sf']:.1f}\nto be as safe as A at 1.6",
                 (match["design_B_sf"], match["target_pf"]), xytext=(0, -14), textcoords="offset points",
-                ha="center", va="top", linespacing=1.4)
+                ha="center", va="top", linespacing=1.4,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
     ax.set_yscale("log")
     ax.set_ylim(floor, 1)
     ax.set_xlim(1, 4.3)
@@ -247,13 +250,13 @@ def fig_distribution(res):
         d, c = res["designs"][key], COLORS[key]
         e = {k: d[k]["importance_sampling"] for k in ("normal", "lognormal")}
         ax.plot([e["normal"]["pf"], e["lognormal"]["pf"]], [y, y], color=AXIS, lw=1.5, zorder=1)
-        for k, face in (("normal", c), ("lognormal", "white")):
-            ax.plot(e[k]["ci95"], [y, y], color=INK, lw=1, zorder=4)
+        for k, face, tick in (("normal", c, "white" if key == "A" else INK), ("lognormal", "white", INK)):
+            ax.plot(e[k]["ci95"], [y, y], color=tick, lw=1, zorder=4)
             ax.plot(e[k]["pf"], y, "o", ms=10, mfc=face, mec=c, mew=2, zorder=3)
         ratio = e["lognormal"]["pf"] / e["normal"]["pf"]
         ax.annotate(f"×{ratio:.2g}" if ratio < 10 else f"×{ratio:.0f}",
                     (np.sqrt(e["normal"]["pf"] * e["lognormal"]["pf"]), y),
-                    xytext=(0, 10), textcoords="offset points", ha="center", weight="bold")
+                    xytext=(0, 10), textcoords="offset points", ha="center", weight="medium")
     ax.set_xscale("log")
     ax.set_xlim(5e-7, 0.2)
     ax.set_xticks([1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1])
@@ -267,7 +270,7 @@ def fig_distribution(res):
                        Line2D([], [], marker="o", ls="", ms=9, mfc="white", mec=MUTED, mew=2, label="Lognormal inputs")],
               loc="lower left", borderaxespad=0.6)
     finish(fig, "distribution_choice.png", "The assumed distribution matters most for the safest design",
-           "Same means and spreads, different shape. The black tick inside each dot is its 95% interval.", top=0.85)
+           "Same means and spreads, different shape. The tick inside each dot is its 95% interval.", top=0.85)
 
 
 def fig_importance(res):
@@ -281,13 +284,13 @@ def fig_importance(res):
             ax.annotate(f"{f[name]:.0%}", (x, f[name]), xytext=(0, 4), textcoords="offset points", ha="center")
     ax.set_xticks(range(3), ["Steel strength, Fy", "Dead load, w", "Live load, P"])
     ax.tick_params(axis="x", length=0, labelsize=11)
-    ax.grid(axis="x", visible=False)
+    ax.grid(False)                                    # every bar carries its value
+    ax.set_yticks([])
+    ax.spines["left"].set_visible(False)
     ax.set_ylim(0, 0.72)
-    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-    ax.set_ylabel("Share of variance in safety margin")
     ax.legend(loc="upper center", ncols=3, columnspacing=1.6, handlelength=1, handleheight=1)
     finish(fig, "importance_factors.png", "Steel strength and live load drive the risk",
-           "Dead load matters least in every design. Normal inputs; shares sum to 100% within a design.", top=0.86)
+           "Share of the variance in the safety margin, normal inputs. Shares sum to 100% within a design.", top=0.86)
 
 
 def main():
