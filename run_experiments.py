@@ -250,7 +250,7 @@ def fig_distribution(res):
         d, c = res["designs"][key], COLORS[key]
         e = {k: d[k]["importance_sampling"] for k in ("normal", "lognormal")}
         ax.plot([e["normal"]["pf"], e["lognormal"]["pf"]], [y, y], color=AXIS, lw=1.5, zorder=1)
-        for k, face, tick in (("normal", c, "white"), ("lognormal", "white", INK)):
+        for k, face, tick in (("normal", c, "white" if key == "A" else INK), ("lognormal", "white", INK)):
             ax.plot(e[k]["ci95"], [y, y], color=tick, lw=1, zorder=4)
             ax.plot(e[k]["pf"], y, "o", ms=10, mfc=face, mec=c, mew=2, zorder=3)
         ratio = e["lognormal"]["pf"] / e["normal"]["pf"]
