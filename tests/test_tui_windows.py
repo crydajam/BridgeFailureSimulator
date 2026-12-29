@@ -63,6 +63,11 @@ def test_a_session_leaves_nothing_behind(shell, runtime):
         s.press("\r", "This beam now has")              # Enter must act at once, not on the next key
         s.press("5", "What this app used on your computer")
         s.press("q", "still here: []")
+        end = time.time() + 20                         # the shell ends by itself, with nothing stuck
+        while s.tty.isalive():
+            assert time.time() < end, "the session did not end"
+            time.sleep(0.05)
     finally:
-        s.tty.terminate(force=True)
+        if s.tty.isalive():
+            s.tty.terminate(force=True)
     assert folders() == before

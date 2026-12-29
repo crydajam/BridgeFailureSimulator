@@ -236,6 +236,7 @@ def test_a_changed_runtime_is_refused(box, tmp_path):
     assert box.files() == []
 
 
+@pytest.mark.parametrize("box", RUNTIMES, indirect=True)
 def test_save_is_the_only_file_kept(box):
     with Terminal(box, "--sf", "2") as t:
         t.wait_for("Will this bridge fail?")

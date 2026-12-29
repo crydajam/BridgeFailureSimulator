@@ -108,10 +108,10 @@ with the Python version. It also checks that `docs/index.html` matches its sourc
 need Node.js are skipped if it isn't installed. `tests/test_tui.py` runs the terminal version in real
 sessions, ends them in every way it can, and checks that no files are left.
 
-## Limits and credits
+## Limits, licence and credits
 
 The input values are illustrative. Don't use this to design a real structure. `REPORT.md`
 lists what the model leaves out.
 
-The isometric drawing uses the Anatomy kit, copyright 2026 Ryan, under the
-[MIT licence](simulator/kit/LICENSE).
+This project is under the [MIT licence](LICENSE). The isometric drawing uses the Anatomy kit,
+copyright 2026 Ryan, under [its own MIT licence](simulator/kit/LICENSE).

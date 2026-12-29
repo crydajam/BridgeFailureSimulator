@@ -6,6 +6,7 @@
 # a known SHA-256, and deletes it when you quit. It never installs, never asks for administrator
 # rights and never touches the registry, PATH or a package manager.
 #
+# Copyright (c) 2026 crydajam. MIT License: https://github.com/crydajam/BridgeFailureSimulator/blob/main/LICENSE
 # Built by tui/build.mjs. Edit the files in tui/, not this one.
 
 & {
@@ -47,7 +48,7 @@
 
     $lead = @{
       node = @($script); bun = @('run', $script); quickjs = @($script)
-      deno = @('run', '--quiet', '--no-config', '--no-lock', '--allow-env', '--allow-read', '--allow-write', $script)
+      deno = @('run', '--quiet', '--no-config', '--no-lock', '--no-prompt', '--allow-env', "--allow-read=$dir", '--allow-write=.', $script)
     }
     # A runtime counts only if it gets known answers right. This skips broken shims and old versions.
     $works = {

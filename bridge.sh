@@ -7,6 +7,7 @@
 # a known SHA-256, and deletes it when you quit. It never installs, never asks for sudo and never
 # uses a package manager. Everything lives in one private folder, in memory where the system allows.
 #
+# Copyright (c) 2026 crydajam. MIT License: https://github.com/crydajam/BridgeFailureSimulator/blob/main/LICENSE
 # Built by tui/build.mjs. Edit the files in tui/, not this one.
 
 bridge() {
@@ -1084,7 +1085,7 @@ BRIDGE_APP
   start() {
     case $kind in
       bun) exec "$runtime" run "$dir/bridge.mjs" "$@" ;;
-      deno) exec "$runtime" run --quiet --no-config --no-lock --allow-env --allow-read --allow-write "$dir/bridge.mjs" "$@" ;;
+      deno) exec "$runtime" run --quiet --no-config --no-lock --no-prompt --allow-env --allow-read="$dir" --allow-write=. "$dir/bridge.mjs" "$@" ;;
       *) exec "$runtime" "$dir/bridge.mjs" "$@" ;;
     esac
   }
