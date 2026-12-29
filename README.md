@@ -27,26 +27,21 @@ then test random beams to see how many break.
 
 ![The terminal version, showing a beam that has just broken](docs/terminal.png)
 
-Nothing is installed, and everything it used is deleted when you quit. From a downloaded copy:
+Nothing is installed, and everything it used is deleted when you quit. On Linux and macOS:
 
 ```bash
-sh bridge.sh       # Linux and macOS
+curl -fsSL https://raw.githubusercontent.com/crydajam/BridgeFailureSimulator/main/bridge.sh | sh
 ```
+
+On Windows, in PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File bridge.ps1       # Windows
+irm https://raw.githubusercontent.com/crydajam/BridgeFailureSimulator/main/bridge.ps1 | iex
 ```
 
-You can also run it without downloading the project. While this repository is private, that needs the
-[GitHub CLI](https://cli.github.com), signed in:
-
-```bash
-gh api repos/crydajam/BridgeFailureSimulator/contents/bridge.sh -H "Accept: application/vnd.github.raw" | sh
-```
-
-```powershell
-gh api repos/crydajam/BridgeFailureSimulator/contents/bridge.ps1 -H "Accept: application/vnd.github.raw" | Out-String | iex
-```
+Each file is the whole app, so you can read it first, or keep a copy and run it offline with
+`sh bridge.sh` or `powershell -ExecutionPolicy Bypass -File bridge.ps1`. Offline, it needs Node, Bun
+or Deno on your computer.
 
 It uses Node, Bun or Deno if you have one. If not, it borrows a 2 MB runtime until you quit. The
 **System** screen shows exactly what it used. [How it works](tui/README.md).

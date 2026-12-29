@@ -60,6 +60,7 @@ def test_a_session_leaves_nothing_behind(shell, runtime):
         s.press("f", "95% interval")
         s.press("\x1b[B\x1b[C", "8.5%")
         s.press("3", "How strong does this beam need to be?")
+        s.press("\r", "This beam now has")              # Enter must act at once, not on the next key
         s.press("5", "What this app used on your computer")
         s.press("q", "still here: []")
     finally:

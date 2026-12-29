@@ -153,6 +153,7 @@ def test_a_session_leaves_nothing_behind(box):
         t.press("f", "95% interval")
         t.press("2", "Beams fail where the curves overlap")
         t.press("3", "How strong does this beam need to be?")
+        t.press("\r", "This beam now has a safety factor of")
         t.press("4", "Which beam is safer?")
         t.press("5", "What this app used on your computer")
         t.press("q")
@@ -192,6 +193,11 @@ def test_the_next_run_removes_what_a_killed_one_left(box):
         folder = t.folder()
         assert t.ended(kill=signal.SIGKILL)
     assert folder.exists()
+    machine = (folder / "machine").read_text()
+    (folder / "machine").write_text("a container\n")               # its process list is not ours
+    assert box.run("--check").stdout.strip() == "ok"
+    assert folder.exists()
+    (folder / "machine").write_text(machine)
     with Terminal(box) as running:                                 # a live session is left alone
         running.wait_for("Will this bridge fail?")
         assert not folder.exists()

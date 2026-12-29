@@ -27,7 +27,16 @@ const host = await (async () => {
     };
   }
   const std = await import("qjs:std"), os = await import("qjs:os");
-  const bytes = new Uint8Array(4096);
+  /* Keys are read on a second thread, which loads this same file and stops here. On Windows a read
+     waits for the next typed character, and on the main thread that would freeze the app. */
+  const main = os.Worker.parent;
+  if (main) {
+    const bytes = new Uint8Array(4096);
+    for (let n; (n = os.read(0, bytes.buffer, 0, bytes.length)) > 0;) main.postMessage(String.fromCharCode(...bytes.subarray(0, n)));
+    main.postMessage(null);
+    await new Promise(() => {});
+  }
+  let keys;
   return {
     name: "QuickJS " + navigator.userAgent.split("/")[1], args: scriptArgs.slice(1), env: k => std.getenv(k) || "",
     tty: os.isatty(0) && os.isatty(1),
@@ -35,17 +44,15 @@ const host = await (async () => {
     write: s => { std.out.puts(s); std.out.flush(); },
     open(onInput, onResize, onEnd) {
       os.ttySetRaw(0);
-      os.setReadHandler(0, () => {
-        const n = os.read(0, bytes.buffer, 0, bytes.length);
-        if (n > 0) onInput(String.fromCharCode(...bytes.subarray(0, n))); else onEnd();
-      });
+      keys = new os.Worker(scriptArgs[0]);
+      keys.onmessage = e => { if (e.data === null) onEnd(); else onInput(e.data); };
       for (const s of [os.SIGTERM, os.SIGINT, os.SIGHUP]) if (s) os.signal(s, onEnd);
       // It has no resize event, so look four times a second.
       let last = String(this.size());
       const look = () => { const now = String(this.size()); if (now !== last) { last = now; onResize(); } os.setTimeout(look, 250); };
       look();
     },
-    close() { os.setReadHandler(0, null); },       // it restores the terminal mode itself on exit
+    close() { keys.onmessage = null; },            // it restores the terminal mode itself on exit
     later: (ms, f) => { os.setTimeout(f, ms); },
     save(path, text) {
       const fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644);

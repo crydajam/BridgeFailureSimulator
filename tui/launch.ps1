@@ -76,7 +76,10 @@
       Write-Host 'Borrowing a small runtime until you quit...'
       [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
       Invoke-WebRequest -UseBasicParsing -Uri "%BASE%/$file" -OutFile $runtime
-      if ((Get-FileHash -LiteralPath $runtime -Algorithm SHA256).Hash -ne $sha) { throw 'the download does not match its known checksum, so it was not run' }
+      # Not Get-FileHash: Windows PowerShell can't find it when started from a newer PowerShell.
+      $hasher = [Security.Cryptography.SHA256]::Create()
+      $sum = -join ($hasher.ComputeHash([IO.File]::ReadAllBytes($runtime)) | ForEach-Object { $_.ToString('x2') })
+      if ($sum -ne $sha) { throw 'the download does not match its known checksum, so it was not run' }
       if (-not (& $works $runtime $kind)) { throw 'the borrowed runtime does not work on this system' }
       $fetched = (Get-Item -LiteralPath $runtime).Length
     }

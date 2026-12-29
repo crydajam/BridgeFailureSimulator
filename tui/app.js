@@ -461,7 +461,7 @@ function key(k) {
   if (tab === 4) return;
   if (k === "left" || k === "right") return adjust(k === "left" ? -1 : 1);
   if (k === "pgup" || k === "pgdn") return adjust(k === "pgdn" ? -10 : 10);
-  if (tab === 2) { if (k === "\r") { const sf = factorFor(beam, TARGETS[target]); if (sf <= 4) change({ sf: Math.ceil(sf * 100 - 1e-6) / 100 }); } return; }
+  if (tab === 2) { if (k === "\r") { const sf = factorFor(beam, TARGETS[target]); if (sf <= 4) { change({ sf: Math.ceil(sf * 100 - 1e-6) / 100 }); flash = `This beam now has a safety factor of ${beam.sf.toFixed(2)}`; } } return; }
   if (tab === 0 && k === "up") focus = Math.max(0, focus - 1);
   else if (tab === 0 && k === "down") focus = Math.min(5, focus + 1);
   else if (k === " " || k === "\r") { go(0); run(1); }

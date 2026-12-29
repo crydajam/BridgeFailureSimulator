@@ -39,10 +39,12 @@ bridge() {
   trap 'status=130; cleanup' INT
   trap 'status=143; cleanup' TERM
 
-  # Folders left by a run that was killed outright: ours, and the process is gone.
+  # Folders left by a run that was killed outright: ours, made on this machine, and the process
+  # is gone. A container can share the folder but not the process list, so its runs are left alone.
   sweep() {
     for old in "$1"/bridge-sim.*.*; do
       [ -d "$old" ] && [ ! -L "$old" ] && [ -O "$old" ] || continue
+      [ "$(cat "$old/machine" 2>/dev/null)" = "$(uname -n)" ] || continue
       pid=${old##*/bridge-sim.}
       pid=${pid%%.*}
       case $pid in '' | *[!0-9]*) continue ;; esac
@@ -57,6 +59,7 @@ bridge() {
     [ -n "$base" ] && [ -d "$base" ] && [ -w "$base" ] || continue
     sweep "$base"
     dir=$(mktemp -d "$base/bridge-sim.$$.XXXXXX" 2>/dev/null) || { dir=''; continue; }
+    uname -n >"$dir/machine" 2>/dev/null
     if printf '#!/bin/sh\nexit 0\n' >"$dir/try" 2>/dev/null && chmod 700 "$dir/try" && "$dir/try" 2>/dev/null; then
       rm -f -- "$dir/try"
       if [ "$base" = /dev/shm ]; then ram=1; fi
