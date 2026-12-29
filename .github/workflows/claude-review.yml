@@ -35,6 +35,23 @@ jobs:
 
       - uses: actions/checkout@v6
 
+      # These files are built from others in the pull request, and the Tests workflow fails if they
+      # don't match. Reading the copies left the reviewer no room to finish.
+      - name: Leave generated files out of the diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr diff "$PR" --repo "$REPO" > "$RUNNER_TEMP/full.diff"
+          awk '
+            BEGIN { split("bridge.sh bridge.ps1 docs/index.html", names, " "); for (i in names) skip["diff --git a/" names[i] " b/" names[i]] = names[i] }
+            /^diff --git / { out = ($0 in skip); if (out) print "Left out, generated: " skip[$0] }
+            !out
+          ' "$RUNNER_TEMP/full.diff" > review.diff
+          test -s review.diff
+          grep '^Left out' review.diff || echo "Nothing left out"
+
       - name: Review the pull request
         id: review
         uses: anthropics/claude-code-action@v1
@@ -55,7 +72,12 @@ jobs:
 
             How to work:
             1. Run `gh pr view ${{ github.event.pull_request.number }} --json title,body,comments` and
-               `gh pr diff ${{ github.event.pull_request.number }}`.
+               read all of `review.diff`, in parts if it is long. It is the pull request's diff
+               without bridge.sh, bridge.ps1 and docs/index.html. Those are generated, and tests in
+               tests/test_tui.py and tests/test_simulator.py fail if they don't match their source,
+               so you don't need to read or rebuild them. If this pull request changes those tests,
+               a build.mjs file or tests.yml, check that the generated files are still guarded, and
+               report it as blocking if they are not.
             2. Read the changed files in full, the code that calls them, and the project's README
                and contributing notes. The pull request's code is checked out here.
             3. Look for wrong behavior, broken edge cases, security holes, data loss, race
@@ -74,7 +96,7 @@ jobs:
               results, crash, lose data or be insecure in realistic use.
             - suggestions: worthwhile improvements that should not stop the merge.
             - summary: two or three plain sentences on what the change does and your judgment.
-            - completed: true only if you read the whole diff and finished the review.
+            - completed: true only if you read the whole of `review.diff` and finished the review.
           claude_args: |
             --permission-mode default
             --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),mcp__github_inline_comment__create_inline_comment"
