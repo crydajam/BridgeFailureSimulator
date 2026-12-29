@@ -1,0 +1,5 @@
+# A Windows checkout must not add carriage returns: bridge.sh would not run with them.
+bridge.sh text eol=lf
+bridge.ps1 text eol=lf
+tui/* text eol=lf
+simulator/* text eol=lf

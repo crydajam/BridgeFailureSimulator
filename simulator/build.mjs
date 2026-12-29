@@ -8,6 +8,7 @@ const parts = {
   ...scene, ISO_CSS,
   STYLE: read("style.css"), ENGINE: read("engine.js"), APP: read("app.js"),
   DATA: JSON.stringify(scene.DATA, (_, v) => (typeof v === "number" ? Number(v.toFixed(6)) : v)),
+  KIT_LICENSE: read("kit/LICENSE"),
   LIVE: read("live.mjs").replace(/^export /gm, ""),
 };
 const page = read("page.html").replace(/%([A-Z_]+)%/g, (_, name) => {

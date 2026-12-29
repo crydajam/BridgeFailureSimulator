@@ -23,6 +23,37 @@ Download the repository and open `docs/index.html` in a browser. It is one file,
 install and works offline. Change the settings with the sliders or the knobs on the machine,
 then test random beams to see how many break.
 
+## Run it in a terminal
+
+![The terminal version, showing a beam that has just broken](docs/terminal.png)
+
+Nothing is installed, and everything it used is deleted when you quit. On Linux and macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/crydajam/BridgeFailureSimulator/main/bridge.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/crydajam/BridgeFailureSimulator/main/bridge.ps1 | iex
+```
+
+Each file is the whole app, so you can read it first, or keep a copy and run it offline with
+`sh bridge.sh` or `powershell -ExecutionPolicy Bypass -File bridge.ps1`. Offline, it needs Node, Bun
+or Deno on your computer.
+
+It uses Node, Bun or Deno if you have one. If not, it borrows a 2 MB runtime until you quit. The
+**System** screen shows exactly what it used. [How it works](tui/README.md).
+
+| Screen | What it does |
+|---|---|
+| Bench | Change a beam, drive a truck over it, and test up to 100 million more |
+| Charts | See where load and strength overlap, and testing close in on the true risk |
+| Factor | Find the safety factor that makes a beam as safe as you want |
+| Guess | Pick the safer of two beams. The bigger safety factor isn't always right |
+| System | See what the app found, borrowed and will delete |
+
 ## Run the code
 
 You need Python 3.11 or newer.
@@ -65,6 +96,8 @@ print(f"{est.pf:.2g} ({est.lo:.2g} to {est.hi:.2g})")   # 0.0007 (0.00069 to 0.0
 | `results.json`, `figures/` | Output of `run_experiments.py` |
 | `docs/index.html` | The simulator, built from `simulator/` |
 | `simulator/` | The simulator's source, with [its own guide](simulator/README.md) |
+| `bridge.sh`, `bridge.ps1` | The terminal version, built from `tui/` |
+| `tui/` | The terminal version's source, with [its own guide](tui/README.md) |
 | `tests/` | Checks against hand calculations, integration and SciPy |
 
 ## Tests
@@ -72,12 +105,13 @@ print(f"{est.pf:.2g} ({est.lo:.2g} to {est.hi:.2g})")   # 0.0007 (0.00069 to 0.0
 `tests/test_reliability.py` checks the Python methods against answers worked out separately.
 `tests/test_simulator.py` runs the simulator's JavaScript maths in Node.js and compares it
 with the Python version. It also checks that `docs/index.html` matches its source. Tests that
-need Node.js are skipped if it isn't installed.
+need Node.js are skipped if it isn't installed. `tests/test_tui.py` runs the terminal version in real
+sessions, ends them in every way it can, and checks that no files are left.
 
-## Limits and credits
+## Limits, licence and credits
 
 The input values are illustrative. Don't use this to design a real structure. `REPORT.md`
 lists what the model leaves out.
 
-The isometric drawing uses the Anatomy kit, copyright 2026 Ryan, under the
-[MIT licence](simulator/kit/LICENSE).
+This project is under the [MIT licence](LICENSE). The isometric drawing uses the Anatomy kit,
+copyright 2026 Ryan, under [its own MIT licence](simulator/kit/LICENSE).
