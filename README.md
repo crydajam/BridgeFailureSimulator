@@ -64,6 +64,9 @@ python run_experiments.py   # rebuilds every figure and results.json
 python -m pytest            # runs the tests
 ```
 
+Or open the repository in a GitHub Codespace, which sets up Python 3.13, Node.js 22 and the
+packages for you.
+
 To analyse a beam of your own:
 
 ```python
